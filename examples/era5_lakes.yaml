@@ -1,0 +1,31 @@
+version: "1"
+
+builder:
+  id: era5_daily
+  config:
+    # catalog: /path/to/custom_catalog.json  # omit to use bundled ERA5 catalog
+
+tiles:
+  manifest: ../data/continents/continents_manifest.json
+
+time:
+  start: "2020-01-01"
+  end: "2020-02-01"
+  granularity: daily
+
+export:
+  drive_folder: gee_exporter_exports
+  max_concurrent: 8
+
+postprocess:
+  - step: zonal_sample
+    params:
+      id_column: hylak_id
+  - step: file_sink
+    params:
+      output_dir: ./results
+      format: parquet
+  - step: db_sink
+    params:
+      table: era5_forcing
+      id_column: hylak_id

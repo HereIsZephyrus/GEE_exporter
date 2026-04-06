@@ -1,0 +1,26 @@
+[project]
+name = "gee-exporter-workspace"
+version = "0.1.0"
+description = "Scalable GEE image export pipeline with pluggable post-processing"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = [
+    "packages/gee-exporter",
+    "packages/gee-exporter-dashboard-api",
+]
+
+[tool.uv.sources]
+gee-exporter = { workspace = true }
+gee-exporter-dashboard-api = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "pylint>=4.0.5",
+    "pytest>=8.4.2",
+    "pytest-cov>=7.0.0",
+]

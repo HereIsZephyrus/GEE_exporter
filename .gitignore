@@ -1,0 +1,92 @@
+# Python standard
+__pycache__/
+*.py[codz]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+MANIFEST
+
+# uv / venv
+.venv/
+env/
+venv/
+.pdm-python
+.pdm-build/
+__pypackages__/
+
+# Runtime secrets and local config
+.env
+.envrc
+
+# Locks (comment out if you want to pin for reproducibility)
+# uv.lock
+
+# Unit test / coverage
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+.pytest_cache/
+nosetests.xml
+coverage.xml
+*.cover
+
+# Jupyter
+.ipynb_checkpoints
+
+# mypy / pytype
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+.pytype/
+.ruff_cache/
+
+# Secrets
+client_secret*.json
+credentials.json
+token.json
+
+# Node / frontend
+node_modules/
+packages/gee-exporter-dashboard-web/dist/
+packages/gee-exporter-dashboard-web/.vite/
+npm-debug.log*
+yarn-debug.log*
+*.local
+
+# Runtime data (generated, not tracked)
+data/
+gee_exporter_jobs/
+gee_exporter_raw/
+gee_exporter_sample/
+logs/
+results/
+sampled/
+*.pid
+
+# IDE
+.idea/
+.vscode/
+.cursor/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.DS_Store
+
+# Cursor
+.cursorignore
+.cursorindexingignore
+
+# Marimo
+marimo/_static/
+marimo/_lsp/
+__marimo__/

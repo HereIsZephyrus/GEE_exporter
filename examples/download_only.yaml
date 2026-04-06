@@ -1,0 +1,27 @@
+version: "1"
+
+# Download-only pipeline: exports and downloads the GeoTIFF without any
+# sampling or database writes.  Useful for archiving raw rasters.
+
+builder:
+  id: era5_daily
+  config: {}
+
+tiles:
+  geometry: lakes.geojson
+  # region: region.geojson  # optional AOI clip
+
+time:
+  start: "2020-01-01"
+  end: "2020-01-08"
+  granularity: daily
+
+export:
+  drive_folder: gee_exporter_exports
+  max_concurrent: 5
+
+postprocess:
+  - step: file_sink
+    params:
+      output_dir: ./raw_tifs
+      format: geotiff    # copy the raw GeoTIFF to output_dir

@@ -1,0 +1,32 @@
+version: "1"
+
+# Example: Sentinel-2 monthly NDVI composite with point sampling.
+# Requires a custom builder registered as "s2_monthly_ndvi".
+# See README for how to implement and register a custom ImageBuilder.
+
+builder:
+  id: s2_monthly_ndvi           # custom builder (not built-in)
+  config:
+    cloud_probability_threshold: 20
+
+tiles:
+  geometry: study_area_points.geojson
+
+time:
+  start: "2022-06-01"
+  end: "2022-09-01"
+  granularity: daily            # one job per day; builder aggregates internally
+
+export:
+  drive_folder: gee_exporter_s2
+  max_concurrent: 4
+
+postprocess:
+  - step: zonal_sample
+    params:
+      id_column: site_id
+      geometry_path: study_area_points.geojson
+  - step: file_sink
+    params:
+      output_dir: ./ndvi_results
+      format: csv

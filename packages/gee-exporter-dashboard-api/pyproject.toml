@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gee-exporter-dashboard-api"
+version = "0.1.0"
+description = "FastAPI backend for the GEE Exporter local monitoring dashboard"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pandas>=2.0",
+    "pyarrow>=14.0",
+    "psycopg[binary]>=3.2",
+    "python-dotenv>=1.0",
+]
+
+[project.scripts]
+gee-exporter-api = "gee_exporter_dashboard_api.main:serve"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gee_exporter_dashboard_api"]
