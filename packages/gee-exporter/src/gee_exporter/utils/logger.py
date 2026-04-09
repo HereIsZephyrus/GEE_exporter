@@ -2,9 +2,8 @@
 
 Environment variables (read after :func:`gee_exporter.config.load_env`):
 
-* ``HYDROFETCH_LOG_LEVEL`` — ``DEBUG``, ``INFO``, etc. Ignored when CLI ``-v`` is used.
-* ``LOG_LEVEL`` — fallback if ``HYDROFETCH_LOG_LEVEL`` is unset.
-* ``HYDROFETCH_LOG_DIR`` — directory for session log files (default: ``logs`` under the
+* ``GEE_EXPORTER_LOG_LEVEL`` — ``DEBUG``, ``INFO``, etc. Ignored when CLI ``-v`` is used.
+* ``GEE_EXPORTER_LOG_DIR`` — directory for session log files (default: ``logs`` under the
   current working directory). Set to ``none``, ``-``, ``false``, or ``0`` for console only.
 """
 
@@ -19,15 +18,14 @@ from pathlib import Path
 def _resolve_log_level(verbose: bool) -> int:
     if verbose:
         return logging.DEBUG
-    for key in ("HYDROFETCH_LOG_LEVEL", "LOG_LEVEL"):
-        raw = os.environ.get(key, "").strip().upper()
-        if raw:
-            return getattr(logging, raw, logging.INFO)
+    raw = os.environ.get("GEE_EXPORTER_LOG_LEVEL", "").strip().upper()
+    if raw:
+        return getattr(logging, raw, logging.INFO)
     return logging.INFO
 
 
 def _file_log_dir() -> Path | None:
-    raw = os.environ.get("HYDROFETCH_LOG_DIR", "logs").strip()
+    raw = os.environ.get("GEE_EXPORTER_LOG_DIR", "logs").strip()
     if not raw or raw.lower() in ("none", "-", "false", "0"):
         return None
     return Path(raw).expanduser().resolve()

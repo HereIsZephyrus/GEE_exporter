@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 import os
 
-from gee_exporter.jobs.models import JobRecord, JobState
+from gee_exporter.jobs.models import CleanupProgress, JobRecord, JobState
 from gee_exporter.state_machine.base import StateContext, TaskState
 
 log = logging.getLogger(__name__)
@@ -33,9 +33,11 @@ class CleanupState(TaskState):
         record: JobRecord,
         context: StateContext,
     ) -> tuple[JobRecord, TaskState | None]:
+        progress = record.cleanup_progress
+
         # 1. Delete the temporary Drive export file (non-fatal).
         file_id = record.drive_file_id
-        if file_id:
+        if not progress.drive_deleted and file_id:
             try:
                 context.drive.delete_file(file_id)
                 log.info("Job %s: deleted Drive file %s", record.spec.job_id, file_id)
@@ -45,22 +47,70 @@ class CleanupState(TaskState):
                     record.spec.job_id,
                     exc,
                 )
-        else:
+            return record.advance(
+                JobState.CLEANUP,
+                cleanup_progress=CleanupProgress(
+                    drive_deleted=True,
+                    raw_deleted=progress.raw_deleted,
+                    sample_deleted=progress.sample_deleted,
+                    throttle_released=progress.throttle_released,
+                ),
+            ), None
+        if not progress.drive_deleted:
             log.debug("Job %s: no drive_file_id to delete", record.spec.job_id)
+            return record.advance(
+                JobState.CLEANUP,
+                cleanup_progress=CleanupProgress(
+                    drive_deleted=True,
+                    raw_deleted=progress.raw_deleted,
+                    sample_deleted=progress.sample_deleted,
+                    throttle_released=progress.throttle_released,
+                ),
+            ), None
 
         # 2. Delete local raw GeoTIFF.
-        _delete_file(record.local_raw_path, record.spec.job_id, "raw GeoTIFF")
+        if not progress.raw_deleted:
+            _delete_file(record.local_raw_path, record.spec.job_id, "raw GeoTIFF")
+            return record.advance(
+                JobState.CLEANUP,
+                cleanup_progress=CleanupProgress(
+                    drive_deleted=progress.drive_deleted,
+                    raw_deleted=True,
+                    sample_deleted=progress.sample_deleted,
+                    throttle_released=progress.throttle_released,
+                ),
+            ), None
 
         # 3. Delete intermediate postprocess output unless a file_sink step
         #    was configured (which already persisted it to the output dir).
-        step_ids = [s.step_id for s in record.spec.postprocess.steps]
-        if "file_sink" not in step_ids:
-            _delete_file(
-                record.local_sample_path, record.spec.job_id, "postprocess output"
-            )
+        if not progress.sample_deleted:
+            step_ids = [s.step_id for s in record.spec.postprocess.steps]
+            if "file_sink" not in step_ids:
+                _delete_file(
+                    record.local_sample_path, record.spec.job_id, "postprocess output"
+                )
+            return record.advance(
+                JobState.CLEANUP,
+                cleanup_progress=CleanupProgress(
+                    drive_deleted=progress.drive_deleted,
+                    raw_deleted=progress.raw_deleted,
+                    sample_deleted=True,
+                    throttle_released=progress.throttle_released,
+                ),
+            ), None
 
         # 4. Release the concurrency slot.
-        context.throttle.release()
+        if not progress.throttle_released:
+            context.throttle.release()
+            return record.advance(
+                JobState.CLEANUP,
+                cleanup_progress=CleanupProgress(
+                    drive_deleted=progress.drive_deleted,
+                    raw_deleted=progress.raw_deleted,
+                    sample_deleted=progress.sample_deleted,
+                    throttle_released=True,
+                ),
+            ), None
 
         updated = record.advance(JobState.COMPLETED)
         log.info("Job %s: completed successfully", record.spec.job_id)

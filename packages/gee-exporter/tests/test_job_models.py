@@ -1,10 +1,14 @@
 """Tests for job models and serialisation round-trip."""
 
 from gee_exporter.jobs.models import (
+    ArtifactSnapshot,
+    CleanupProgress,
+    DownloadProgress,
     GeeExportParams,
     JobRecord,
     JobSpec,
     JobState,
+    PostprocessProgress,
     PostprocessConfig,
     StepConfig,
     record_from_dict,
@@ -46,6 +50,28 @@ def test_advance_changes_state():
     assert rec.state == JobState.HOLD  # original immutable
 
 
+def test_advance_can_clear_optional_fields():
+    rec = JobRecord(
+        spec=_make_spec(),
+        task_id="task-123",
+        drive_file_id="drive-123",
+        local_raw_path="/tmp/raw.tif",
+        local_sample_path="/tmp/out.parquet",
+    )
+    updated = rec.advance(
+        JobState.HOLD,
+        task_id=None,
+        drive_file_id=None,
+        local_raw_path=None,
+        local_sample_path=None,
+    )
+
+    assert updated.task_id is None
+    assert updated.drive_file_id is None
+    assert updated.local_raw_path is None
+    assert updated.local_sample_path is None
+
+
 def test_fail_retries():
     rec = JobRecord(spec=_make_spec(), max_attempts=3)
     failed = rec.fail("some error")
@@ -76,6 +102,42 @@ def test_round_trip_dict():
     d = record_to_dict(rec)
     restored = record_from_dict(d)
     assert restored.spec.postprocess.steps[1].params["format"] == "parquet"
+
+
+def test_round_trip_progress_fields():
+    rec = JobRecord(
+        spec=_make_spec(),
+        postprocess_progress=PostprocessProgress(
+            step_index=1,
+            current_artifact=ArtifactSnapshot(
+                path="/tmp/sample.parquet",
+                format="parquet",
+                metadata={"step": 1},
+            ),
+        ),
+        cleanup_progress=CleanupProgress(
+            drive_deleted=True,
+            raw_deleted=False,
+            sample_deleted=True,
+            throttle_released=False,
+        ),
+        download_progress=DownloadProgress(
+            target_path="/tmp/raw.tif",
+            tmp_path="/tmp/raw.tif.tmp",
+            completed=True,
+        ),
+    )
+
+    restored = record_from_dict(record_to_dict(rec))
+
+    assert restored.download_progress.target_path == "/tmp/raw.tif"
+    assert restored.download_progress.tmp_path == "/tmp/raw.tif.tmp"
+    assert restored.download_progress.completed is True
+    assert restored.postprocess_progress.step_index == 1
+    assert restored.postprocess_progress.current_artifact is not None
+    assert restored.postprocess_progress.current_artifact.path == "/tmp/sample.parquet"
+    assert restored.cleanup_progress.drive_deleted is True
+    assert restored.cleanup_progress.sample_deleted is True
 
 
 def test_job_state_terminal():

@@ -15,7 +15,7 @@ from gee_exporter_dashboard_api.sources.database import terminate_zombie_session
 
 app = FastAPI(
     title="GEE Exporter Dashboard API",
-    description="Monitoring and control API for Hydrofetch job status, failures and ingest progress.",
+    description="Monitoring and control API for gee-exporter job status, failures and ingest progress.",
     version="0.2.0",
 )
 

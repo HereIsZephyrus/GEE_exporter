@@ -82,7 +82,7 @@ def _dir_mtime(path: Path) -> float:
 
 
 def load_jobs(job_dir: str | Path) -> LoadResult:
-    """Read Hydrofetch job JSON files with short-TTL directory-mtime caching."""
+    """Read gee-exporter job JSON files with short-TTL directory-mtime caching."""
 
     job_dir_path = Path(job_dir).expanduser().resolve()
     if not job_dir_path.exists():

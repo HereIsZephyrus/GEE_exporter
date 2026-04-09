@@ -11,7 +11,7 @@ GEE ImageCollection → Export → Drive Download → Postprocess (sample / writ
 - **Pluggable ImageBuilders** – define how to build an `ee.Image` from any collection and time window. ERA5-Land daily is built-in; extend via entry points or direct registration.
 - **Composable Postprocess steps** – chain zonal sampling, file sinks, database sinks, or any custom step. Steps are registered by name and configured per pipeline.
 - **Resumable state machine** – every job is serialised as a JSON file. A crash mid-run re-enters at the last stable state on next startup.
-- **Dashboard** – optional FastAPI + React dashboard for monitoring job progress, DB ingest metrics, and launching runs.
+- **Dashboard** – optional FastAPI + React dashboard for monitoring job progress, DB ingest metrics, and launching generic pipeline runs.
 
 ## Quick start
 
@@ -83,6 +83,31 @@ examples/                         # Sample pipeline YAML files
 tests/                            # Core integration tests
 ```
 
+## Dashboard projects
+
+Dashboard-managed projects are pipeline-driven. Each project stores:
+
+- a server-local `pipeline_path` pointing to a YAML pipeline
+- runtime credentials and GEE project settings
+- a start/end override used when launching `gee-exporter run`
+
+The dashboard no longer shells out through the ERA5 shortcut path.
+
+## Testing
+
+Repo-level tests can be run directly from the repository root:
+
+```bash
+pytest -q
+```
+
+Or target individual package suites:
+
+```bash
+pytest -q packages/gee-exporter/tests
+pytest -q packages/gee-exporter-dashboard-api/tests
+```
+
 ## Extending with custom builders or steps
 
 Register a custom `ImageBuilder`:
@@ -132,6 +157,8 @@ s2_median = "my_package.builders:Sentinel2MedianBuilder"
 | `GEE_EXPORTER_DB_PASSWORD` | PostgreSQL password | — |
 | `GEE_EXPORTER_DB_HOST` | PostgreSQL host | `localhost` |
 | `GEE_EXPORTER_DB_PORT` | PostgreSQL port | `5432` |
+| `GEE_EXPORTER_LOG_LEVEL` | Root log level | `INFO` |
+| `GEE_EXPORTER_LOG_DIR` | Session log directory | `./logs` |
 
 ## License
 

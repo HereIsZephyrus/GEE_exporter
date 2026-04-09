@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "FastAPI backend for the GEE Exporter local monitoring dashboard"
 requires-python = ">=3.12"
 dependencies = [
+    "gee-exporter>=0.1.0",
     "fastapi>=0.115",
     "uvicorn[standard]>=0.32",
     "pandas>=2.0",
@@ -17,7 +18,7 @@ dependencies = [
 ]
 
 [project.scripts]
-gee-exporter-api = "gee_exporter_dashboard_api.main:serve"
+gee-exporter-api = "gee_exporter_dashboard_api.main:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/gee_exporter_dashboard_api"]

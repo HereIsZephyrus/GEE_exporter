@@ -91,17 +91,16 @@ class ProcessManager:
         project_id: str,
         gee_project: str,
         credentials_file: str,
+        pipeline_path: str,
         start_date: str,
         end_date: str,
-        tile_manifest: str,
         job_dir: Path,
         raw_dir: Path,
         sample_dir: Path,
         log_dir: Path,
         max_concurrent: int = 5,
-        db_table: str = "era5_forcing",
     ) -> None:
-        """Spawn a ``gee-exporter era5 --run`` subprocess for *project_id*.
+        """Spawn a generic ``gee-exporter run`` subprocess for *project_id*.
 
         Raises ``RuntimeError`` if the project is already running.
         """
@@ -137,13 +136,10 @@ class ProcessManager:
         if env_file.is_file():
             cmd += ["--env-file", str(env_file)]
         cmd += [
-            "gee-exporter", "era5",
+            "gee-exporter", "run",
+            str(Path(pipeline_path).expanduser().resolve()),
             "--start", start_date,
             "--end", end_date,
-            "--tile-manifest", tile_manifest,
-            "--sink", "db_sink",
-            "--db-table", db_table,
-            "--run",
         ]
 
         log.info(

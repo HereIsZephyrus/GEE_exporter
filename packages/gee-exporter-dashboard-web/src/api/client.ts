@@ -47,6 +47,7 @@ export interface ProjectConfig {
   project_name: string
   gee_project: string
   credentials_file: string
+  pipeline_path: string
   start_date: string
   end_date: string
   max_concurrent: number

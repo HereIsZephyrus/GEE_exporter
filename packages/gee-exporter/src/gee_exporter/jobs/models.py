@@ -4,7 +4,7 @@
 at runtime.  Both are fully JSON-serialisable so recovery across process
 restarts requires no pickle or in-memory object reconstruction.
 
-Key changes from the hydrofetch origin:
+Key changes from the original predecessor:
 - ``date_iso`` replaced by ``gee.time_start`` + ``gee.time_end`` (supports any
   temporal granularity, not just daily).
 - ``SampleParams`` + ``WriteParams`` replaced by ``PostprocessConfig`` (ordered
@@ -24,6 +24,8 @@ from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Any
+
+_KEEP = object()
 
 
 class JobState(str, Enum):
@@ -114,6 +116,42 @@ class PostprocessConfig:
     steps: list[StepConfig] = field(default_factory=list)
 
 
+@dataclass
+class ArtifactSnapshot:
+    """JSON-serialisable snapshot of a postprocess artifact."""
+
+    path: str
+    format: str
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class PostprocessProgress:
+    """Persisted progress for step-by-step postprocess recovery."""
+
+    step_index: int = -1
+    current_artifact: ArtifactSnapshot | None = None
+
+
+@dataclass
+class CleanupProgress:
+    """Persisted progress for idempotent cleanup recovery."""
+
+    drive_deleted: bool = False
+    raw_deleted: bool = False
+    sample_deleted: bool = False
+    throttle_released: bool = False
+
+
+@dataclass
+class DownloadProgress:
+    """Persisted progress for resumable Drive downloads."""
+
+    target_path: str = ""
+    tmp_path: str = ""
+    completed: bool = False
+
+
 # ---------------------------------------------------------------------------
 # Complete job specification
 # ---------------------------------------------------------------------------
@@ -151,6 +189,9 @@ class JobRecord:
     attempt: int = 0
     max_attempts: int = 3
     last_error: str | None = None
+    download_progress: DownloadProgress = field(default_factory=DownloadProgress)
+    postprocess_progress: PostprocessProgress = field(default_factory=PostprocessProgress)
+    cleanup_progress: CleanupProgress = field(default_factory=CleanupProgress)
     created_at: str = field(
         default_factory=lambda: datetime.now(tz=timezone.utc).isoformat()
     )
@@ -162,20 +203,35 @@ class JobRecord:
         self,
         new_state: JobState,
         *,
-        task_id: str | None = None,
-        drive_file_id: str | None = None,
-        local_raw_path: str | None = None,
-        local_sample_path: str | None = None,
+        task_id: str | None | object = _KEEP,
+        drive_file_id: str | None | object = _KEEP,
+        local_raw_path: str | None | object = _KEEP,
+        local_sample_path: str | None | object = _KEEP,
+        download_progress: DownloadProgress | object = _KEEP,
+        postprocess_progress: PostprocessProgress | object = _KEEP,
+        cleanup_progress: CleanupProgress | object = _KEEP,
     ) -> "JobRecord":
         """Return a new :class:`JobRecord` advanced to *new_state*."""
         return dataclasses.replace(
             self,
             state=new_state,
-            task_id=task_id if task_id is not None else self.task_id,
-            drive_file_id=drive_file_id if drive_file_id is not None else self.drive_file_id,
-            local_raw_path=local_raw_path if local_raw_path is not None else self.local_raw_path,
+            task_id=self.task_id if task_id is _KEEP else task_id,
+            drive_file_id=self.drive_file_id if drive_file_id is _KEEP else drive_file_id,
+            local_raw_path=self.local_raw_path if local_raw_path is _KEEP else local_raw_path,
             local_sample_path=(
-                local_sample_path if local_sample_path is not None else self.local_sample_path
+                self.local_sample_path if local_sample_path is _KEEP else local_sample_path
+            ),
+            download_progress=(
+                self.download_progress
+                if download_progress is _KEEP else download_progress
+            ),
+            postprocess_progress=(
+                self.postprocess_progress
+                if postprocess_progress is _KEEP else postprocess_progress
+            ),
+            cleanup_progress=(
+                self.cleanup_progress
+                if cleanup_progress is _KEEP else cleanup_progress
             ),
             updated_at=datetime.now(tz=timezone.utc).isoformat(),
         )
@@ -191,6 +247,8 @@ class JobRecord:
                 last_error=error,
                 task_id=None,
                 drive_file_id=None,
+                download_progress=DownloadProgress(),
+                cleanup_progress=CleanupProgress(),
                 updated_at=datetime.now(tz=timezone.utc).isoformat(),
             )
         return dataclasses.replace(
@@ -248,6 +306,9 @@ def record_to_dict(record: JobRecord) -> dict[str, Any]:
         "attempt": record.attempt,
         "max_attempts": record.max_attempts,
         "last_error": record.last_error,
+        "download_progress": dataclasses.asdict(record.download_progress),
+        "postprocess_progress": dataclasses.asdict(record.postprocess_progress),
+        "cleanup_progress": dataclasses.asdict(record.cleanup_progress),
         "created_at": record.created_at,
         "updated_at": record.updated_at,
     }
@@ -265,6 +326,16 @@ def record_from_dict(data: dict[str, Any]) -> JobRecord:
         attempt=data.get("attempt", 0),
         max_attempts=data.get("max_attempts", 3),
         last_error=data.get("last_error"),
+        download_progress=DownloadProgress(**(data.get("download_progress") or {})),
+        postprocess_progress=PostprocessProgress(
+            step_index=(data.get("postprocess_progress") or {}).get("step_index", -1),
+            current_artifact=(
+                ArtifactSnapshot(**artifact_raw)
+                if (artifact_raw := (data.get("postprocess_progress") or {}).get("current_artifact"))
+                else None
+            ),
+        ),
+        cleanup_progress=CleanupProgress(**(data.get("cleanup_progress") or {})),
         created_at=data.get("created_at", ""),
         updated_at=data.get("updated_at", ""),
     )
@@ -288,9 +359,13 @@ def record_from_file(path: Path) -> JobRecord:
 
 __all__ = [
     "GeeExportParams",
+    "ArtifactSnapshot",
+    "CleanupProgress",
+    "DownloadProgress",
     "JobRecord",
     "JobSpec",
     "JobState",
+    "PostprocessProgress",
     "PostprocessConfig",
     "StepConfig",
     "record_from_dict",

@@ -27,7 +27,7 @@ class DBWriter(BaseWriter):
 
     Args:
         params: Write configuration (``db_table`` is read from here).
-        db: Authenticated :class:`~hydrofetch.db.client.DBClient` instance
+        db: Authenticated :class:`~gee_exporter.db.client.DBClient` instance
             injected by the factory.
     """
 

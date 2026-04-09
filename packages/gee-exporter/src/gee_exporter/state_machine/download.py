@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import logging
 import os
+from pathlib import Path
 
-from gee_exporter.jobs.models import JobRecord, JobState
+from gee_exporter.jobs.models import DownloadProgress, JobRecord, JobState
 from gee_exporter.state_machine.base import StateContext, TaskState
 
 log = logging.getLogger(__name__)
@@ -28,17 +29,40 @@ def _do_download(
 class DownloadState(TaskState):
     """Find the exported GeoTIFF on Google Drive and download it locally."""
 
+    @staticmethod
+    def _paths(record: JobRecord, context: StateContext) -> tuple[Path, Path]:
+        progress = record.download_progress
+        dest = (
+            Path(progress.target_path)
+            if progress.target_path
+            else context.raw_dir / f"{record.spec.export_name}.tif"
+        )
+        tmp_dest = (
+            Path(progress.tmp_path)
+            if progress.tmp_path
+            else dest.with_suffix(".tif.tmp")
+        )
+        return dest, tmp_dest
+
     def handle(
         self,
         record: JobRecord,
         context: StateContext,
     ) -> tuple[JobRecord, TaskState | None]:
         job_id = record.spec.job_id
-        dest = context.raw_dir / f"{record.spec.export_name}.tif"
+        dest, tmp_dest = self._paths(record, context)
 
         if dest.is_file() and dest.stat().st_size > 0:
             log.info("Job %s: raw file already exists at %s, skipping download", job_id, dest)
-            return record.advance(JobState.POSTPROCESS, local_raw_path=str(dest)), None
+            return record.advance(
+                JobState.POSTPROCESS,
+                local_raw_path=str(dest),
+                download_progress=DownloadProgress(
+                    target_path=str(dest),
+                    tmp_path=str(tmp_dest),
+                    completed=True,
+                ),
+            ), None
 
         future = context.futures.get(job_id)
 
@@ -49,12 +73,19 @@ class DownloadState(TaskState):
                 if not file_id:
                     return record, None
 
-            tmp_dest = dest.with_suffix(".tif.tmp")
             log.info("Job %s: submitting download of Drive file %s", job_id, file_id)
             context.futures[job_id] = context.executor.submit(
                 _do_download, context.drive.download_file, file_id, tmp_dest, dest,
             )
-            return record.advance(record.state, drive_file_id=file_id), None
+            return record.advance(
+                record.state,
+                drive_file_id=file_id,
+                download_progress=DownloadProgress(
+                    target_path=str(dest),
+                    tmp_path=str(tmp_dest),
+                    completed=False,
+                ),
+            ), None
 
         if not future.done():
             return record, None
@@ -71,7 +102,15 @@ class DownloadState(TaskState):
         
         local_path = future.result()
         log.info("Job %s: downloaded to %s", job_id, local_path)
-        return record.advance(JobState.POSTPROCESS, local_raw_path=local_path), None
+        return record.advance(
+            JobState.POSTPROCESS,
+            local_raw_path=local_path,
+            download_progress=DownloadProgress(
+                target_path=str(dest),
+                tmp_path=str(tmp_dest),
+                completed=True,
+            ),
+        ), None
 
     @staticmethod
     def _find_drive_file(record: JobRecord, context: StateContext) -> str | None:

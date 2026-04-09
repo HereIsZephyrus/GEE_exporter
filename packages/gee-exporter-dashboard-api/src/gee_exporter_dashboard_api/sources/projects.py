@@ -29,6 +29,7 @@ class ProjectConfig:
     project_name: str
     gee_project: str
     credentials_file: str
+    pipeline_path: str
     start_date: str       # YYYY-MM-DD inclusive
     end_date: str         # YYYY-MM-DD exclusive
     max_concurrent: int = 5
@@ -46,6 +47,7 @@ class ProjectConfig:
             project_name=data["project_name"],
             gee_project=data["gee_project"],
             credentials_file=data["credentials_file"],
+            pipeline_path=data["pipeline_path"],
             start_date=data["start_date"],
             end_date=data["end_date"],
             max_concurrent=int(data.get("max_concurrent", 5)),
@@ -118,9 +120,11 @@ def create_project(projects_dir: Path, params: dict[str, Any]) -> ProjectConfig:
     """Create a new project directory structure and persist config.json.
 
     *params* must include: project_name, gee_project, credentials_file,
-    start_date, end_date.  Optional: project_id (auto-derived from name if
-    absent), max_concurrent.
+    pipeline_path, start_date, end_date. Optional: project_id
+    (auto-derived from name if absent), max_concurrent.
     """
+    from gee_exporter.pipeline.loader import load_pipeline  # pylint: disable=import-outside-toplevel
+
     # Derive project_id from name if not supplied
     raw_id = str(params.get("project_id", "") or "").strip()
     if not raw_id:
@@ -133,11 +137,17 @@ def create_project(projects_dir: Path, params: dict[str, Any]) -> ProjectConfig:
     if cfg_path.exists():
         raise ValueError(f"Project '{raw_id}' already exists")
 
+    pipeline_path = Path(str(params["pipeline_path"])).expanduser().resolve()
+    if not pipeline_path.is_file():
+        raise ValueError(f"Pipeline file does not exist: {pipeline_path}")
+    load_pipeline(pipeline_path)
+
     config = ProjectConfig(
         project_id=raw_id,
         project_name=params["project_name"],
         gee_project=params["gee_project"],
         credentials_file=params["credentials_file"],
+        pipeline_path=str(pipeline_path),
         start_date=params["start_date"],
         end_date=params["end_date"],
         max_concurrent=int(params.get("max_concurrent", 5)),

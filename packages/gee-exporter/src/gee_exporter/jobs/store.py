@@ -10,6 +10,7 @@ import logging
 import os
 import re
 from collections import deque
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 
@@ -23,6 +24,14 @@ from gee_exporter.jobs.models import (
 log = logging.getLogger(__name__)
 
 _STATE_RE = re.compile(r'"state"\s*:\s*"(\w+)"')
+
+
+@dataclass
+class RecoveryScan:
+    """One-pass classification of persisted job state after restart."""
+
+    hold_ids: deque[str]
+    active_ids: set[str]
 
 
 class JobStore:
@@ -119,16 +128,15 @@ class JobStore:
     # Recovery: scan once, classify, reset stalled → HOLD
     # ------------------------------------------------------------------
 
-    def recover_stalled(self) -> tuple[deque[str], int]:
-        """Scan all jobs once.  Reset in-flight (stalled) jobs to HOLD.
+    def recover_stalled(self) -> RecoveryScan:
+        """Scan all jobs once and classify them for restart recovery.
 
-        Returns:
-            ``(hold_queue, reset_count)`` where *hold_queue* is a
-            :class:`~collections.deque` of job IDs in HOLD state (including
-            those just reset), and *reset_count* is how many were reset.
+        Active jobs remain in their persisted state so the runner can resume
+        them directly.  This avoids lossy restart behavior such as turning a
+        persisted ``DOWNLOAD`` or ``CLEANUP`` job back into ``HOLD``.
         """
         hold_ids: deque[str] = deque()
-        reset_count = 0
+        active_ids: set[str] = set()
 
         for path in sorted(self._dir.glob("*.json")):
             state_str = self._quick_state(path)
@@ -142,24 +150,9 @@ class JobStore:
             elif state_str in (JobState.COMPLETED.value, JobState.FAILED.value):
                 pass
             else:
-                record = self.load(job_id)
-                if record is None:
-                    continue
-                reset = record.advance(
-                    JobState.HOLD,
-                    task_id=None,
-                    drive_file_id=None,
-                )
-                self.save(reset)
-                hold_ids.append(job_id)
-                reset_count += 1
-                log.info(
-                    "Recovery: reset stalled job %s (%s → HOLD)",
-                    job_id,
-                    state_str,
-                )
+                active_ids.add(job_id)
 
-        return hold_ids, reset_count
+        return RecoveryScan(hold_ids=hold_ids, active_ids=active_ids)
 
     # ------------------------------------------------------------------
     # Lazy iteration for hold jobs
@@ -240,4 +233,4 @@ class JobStore:
             print(f"{rec.spec.job_id:<50} {rec.state.value}{err}")
 
 
-__all__ = ["JobStore"]
+__all__ = ["JobStore", "RecoveryScan"]

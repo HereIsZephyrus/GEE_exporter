@@ -1,6 +1,6 @@
 """PostgreSQL connection client for gee_exporter.
 
-Connection parameters are read from environment variables (``HYDROFETCH_DB_*``)
+Connection parameters are read from environment variables (``GEE_EXPORTER_DB_*``)
 so that credentials never appear in job records or source code.
 """
 
@@ -82,7 +82,7 @@ class DBClient:
 
     @classmethod
     def from_config(cls) -> "DBClient":
-        """Build a :class:`DBClient` from ``HYDROFETCH_DB_*`` environment variables."""
+        """Build a :class:`DBClient` from ``GEE_EXPORTER_DB_*`` environment variables."""
         from gee_exporter.config import get_db_params  # pylint: disable=import-outside-toplevel
 
         return cls(**get_db_params())

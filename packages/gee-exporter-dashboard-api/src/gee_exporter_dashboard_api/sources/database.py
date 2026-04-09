@@ -58,17 +58,17 @@ def _get_conn_params() -> dict:
                 return v
         return None
 
-    dbname = _env("HYDROFETCH_DB", "DASHBOARD_DB")
-    user = _env("HYDROFETCH_DB_USER", "DASHBOARD_DB_USER")
-    password = _env("HYDROFETCH_DB_PASSWORD", "DASHBOARD_DB_PASSWORD")
+    dbname = _env("GEE_EXPORTER_DB")
+    user = _env("GEE_EXPORTER_DB_USER")
+    password = _env("GEE_EXPORTER_DB_PASSWORD")
 
     if not (dbname and user and password):
         raise ValueError(
-            "DB connection requires HYDROFETCH_DB / HYDROFETCH_DB_USER / HYDROFETCH_DB_PASSWORD"
+            "DB connection requires GEE_EXPORTER_DB / GEE_EXPORTER_DB_USER / GEE_EXPORTER_DB_PASSWORD"
         )
 
-    host = _env("HYDROFETCH_DB_HOST", "DASHBOARD_DB_HOST") or "localhost"
-    port_raw = _env("HYDROFETCH_DB_PORT", "DASHBOARD_DB_PORT") or "5432"
+    host = _env("GEE_EXPORTER_DB_HOST") or "localhost"
+    port_raw = _env("GEE_EXPORTER_DB_PORT") or "5432"
     return {
         "host": host,
         "port": int(port_raw),

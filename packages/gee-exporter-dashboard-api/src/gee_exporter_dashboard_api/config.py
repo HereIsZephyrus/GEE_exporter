@@ -58,13 +58,3 @@ PROJECTS_DIR: Path = _path_env(
     "GEE_EXPORTER_DASHBOARD_PROJECTS_DIR",
     _REPO_ROOT / "data" / "projects",
 )
-
-# Tile manifest for dashboard-spawned ``gee-exporter era5 --tile-manifest``.
-_default_manifest = _REPO_ROOT / "data" / "continents" / "continents_manifest.json"
-_manifest_raw = os.getenv("GEE_EXPORTER_TILE_MANIFEST", "").strip()
-if _manifest_raw:
-    TILE_MANIFEST: str = str(Path(_manifest_raw).expanduser().resolve())
-elif _default_manifest.is_file():
-    TILE_MANIFEST = str(_default_manifest.resolve())
-else:
-    TILE_MANIFEST = ""

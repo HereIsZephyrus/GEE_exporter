@@ -53,11 +53,12 @@ class JobRunner:
         context: StateContext,
         poll_interval: float = 15.0,
         hold_queue: deque[str] | None = None,
+        active_ids: set[str] | None = None,
     ) -> None:
         self._store = store
         self._context = context
         self._poll_interval = poll_interval
-        self._active_ids: set[str] = set()
+        self._active_ids: set[str] = set(active_ids or ())
         self._hold_queue: deque[str] = hold_queue or deque()
 
     # ------------------------------------------------------------------
@@ -271,15 +272,17 @@ class JobRunner:
         """
         store = JobStore(job_dir)
 
-        hold_queue, reset_count = store.recover_stalled()
-        if reset_count:
-            log.info("Recovery: reset %d stalled job(s) to HOLD", reset_count)
+        recovery = store.recover_stalled()
         log.info(
-            "Recovery complete: %d HOLD job(s) queued for processing",
-            len(hold_queue),
+            "Recovery complete: %d HOLD job(s), %d active job(s)",
+            len(recovery.hold_ids),
+            len(recovery.active_ids),
         )
 
-        throttle = ConcurrencyThrottle(max_concurrent=max_concurrent)
+        throttle = ConcurrencyThrottle(
+            max_concurrent=max_concurrent,
+            initial_count=len(recovery.active_ids),
+        )
 
         write_buffer = None
         try:
@@ -302,7 +305,8 @@ class JobRunner:
             store=store,
             context=context,
             poll_interval=poll_interval,
-            hold_queue=hold_queue,
+            hold_queue=recovery.hold_ids,
+            active_ids=recovery.active_ids,
         )
 
 

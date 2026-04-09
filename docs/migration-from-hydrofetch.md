@@ -5,7 +5,8 @@ original `hydrofetch` monorepo package.
 
 ## Environment variables
 
-All `HYDROFETCH_*` env vars are renamed to `GEE_EXPORTER_*`:
+All `HYDROFETCH_*` env vars are renamed to `GEE_EXPORTER_*`.
+The runtime now hard-cuts to the new names; old variable names are no longer read.
 
 | Old variable | New variable |
 |---|---|
@@ -25,8 +26,8 @@ All `HYDROFETCH_*` env vars are renamed to `GEE_EXPORTER_*`:
 
 `SAMPLE` and `WRITE` states are replaced by a single `POSTPROCESS` state.
 Existing job JSON files with `"state": "sample"` or `"state": "write"` will
-be reset to `"hold"` on the next `JobRunner.recover()` (any stalled-in-flight
-state is reset automatically on startup).
+be migrated through the current recovery contract on startup. Recovery is now
+state-aware and persists finer-grained progress for `POSTPROCESS` and `CLEANUP`.
 
 ## CLI commands
 
@@ -38,6 +39,9 @@ state is reset automatically on startup).
 | `hydrofetch auth` | `gee-exporter auth` |
 
 The new `run` sub-command accepts a declarative YAML file (see `examples/`).
+
+The dashboard control plane now launches generic `gee-exporter run` commands
+against pipeline YAML files instead of relying on the ERA5 shortcut path.
 
 ## Data directories
 

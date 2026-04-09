@@ -18,7 +18,7 @@ class FileWriter(BaseWriter):
     """Persist sampled Parquet output in the configured output directory.
 
     In v1, the sample file is already written to the sample directory by
-    :class:`~hydrofetch.state_machine.sample.SampleState`.  This writer
+    the earlier sampling state machine.  This writer
     optionally copies it to a separate final output directory (``output_dir``)
     and may convert the format to CSV if requested.
 

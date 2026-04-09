@@ -35,6 +35,7 @@ export default function CreateProjectDialog({ onClose, onCreated }: Props) {
     project_name: '',
     gee_project: '',
     credentials_file: '',
+    pipeline_path: '',
     start_date: '',
     end_date: '',
     max_concurrent: 5,
@@ -48,7 +49,7 @@ export default function CreateProjectDialog({ onClose, onCreated }: Props) {
   const submit = async (andStart: boolean) => {
     setError(null)
     const required: (keyof CreateProjectBody)[] = [
-      'project_name', 'gee_project', 'credentials_file', 'start_date', 'end_date',
+      'project_name', 'gee_project', 'credentials_file', 'pipeline_path', 'start_date', 'end_date',
     ]
     const missing = required.filter(k => !String(form[k]).trim())
     if (missing.length) {
@@ -125,6 +126,16 @@ export default function CreateProjectDialog({ onClose, onCreated }: Props) {
             placeholder="e.g. /home/user/.gee-exporter/client_secret.json"
             value={form.credentials_file}
             onChange={e => set('credentials_file', e.target.value)}
+          />
+        </div>
+
+        <div style={fieldStyle}>
+          <label style={labelStyle}>Pipeline YAML 路径（服务器本地路径）*</label>
+          <input
+            style={inputStyle}
+            placeholder="e.g. /mnt/repo/lake/GEE_exporter/examples/sentinel2_ndvi.yaml"
+            value={form.pipeline_path}
+            onChange={e => set('pipeline_path', e.target.value)}
           />
         </div>
 

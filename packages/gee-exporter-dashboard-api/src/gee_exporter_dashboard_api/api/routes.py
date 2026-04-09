@@ -86,7 +86,14 @@ def get_projects():
 
 @router.post("/projects", status_code=201)
 def post_project(body: Annotated[dict, Body()]):
-    required = ["project_name", "gee_project", "credentials_file", "start_date", "end_date"]
+    required = [
+        "project_name",
+        "gee_project",
+        "credentials_file",
+        "pipeline_path",
+        "start_date",
+        "end_date",
+    ]
     missing = [k for k in required if not body.get(k)]
     if missing:
         raise HTTPException(status_code=422, detail=f"Missing fields: {missing}")
@@ -120,26 +127,20 @@ def del_project(project_id: str):
 @router.post("/projects/{project_id}/start")
 def start_project(project_id: str):
     cfg = _get_project(project_id)
-    if not config.TILE_MANIFEST:
-        raise HTTPException(
-            status_code=503,
-            detail="HYDROFETCH_TILE_MANIFEST environment variable is not set",
-        )
     paths = resolve_paths(config.PROJECTS_DIR, project_id)
     try:
         proc_manager.start(
             project_id=project_id,
             gee_project=cfg.gee_project,
             credentials_file=cfg.credentials_file,
+            pipeline_path=cfg.pipeline_path,
             start_date=cfg.start_date,
             end_date=cfg.end_date,
-            tile_manifest=config.TILE_MANIFEST,
             job_dir=paths["job_dir"],
             raw_dir=paths["raw_dir"],
             sample_dir=paths["sample_dir"],
             log_dir=paths["log_dir"],
             max_concurrent=cfg.max_concurrent,
-            db_table=config.DB_TABLE,
         )
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -155,7 +156,7 @@ def stop_project(project_id: str):
 
 @router.get("/projects/{project_id}/summary")
 def project_summary(project_id: str):
-    """Lightweight KPI counts using hydrofetch's fast state scanner."""
+    """Lightweight KPI counts using the job store's fast state scanner."""
     _get_project(project_id)
     paths = resolve_paths(config.PROJECTS_DIR, project_id)
     store = JobStore(paths["job_dir"])

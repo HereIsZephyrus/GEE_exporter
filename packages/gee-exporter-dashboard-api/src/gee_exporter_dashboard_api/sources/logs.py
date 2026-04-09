@@ -1,4 +1,4 @@
-"""Parse Hydrofetch log files."""
+"""Parse gee-exporter log files."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ _EMPTY_COLS = ["timestamp", "level", "logger", "message", "log_file"]
 
 
 def parse_logs(log_dir: str | Path, limit_files: int = 5) -> pd.DataFrame:
-    """Parse the newest Hydrofetch logs into a DataFrame."""
+    """Parse the newest gee-exporter logs into a DataFrame."""
 
     log_dir_path = Path(log_dir).expanduser().resolve()
     if not log_dir_path.exists():
